@@ -60,7 +60,7 @@ nav .ic{display:none;font-style:normal}
 .wrap{padding:12px 12px 130px}
 h1{font-size:18px}
 nav{position:fixed;left:0;right:0;bottom:0;margin:0;gap:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--bd);z-index:10}
-nav button{border:0;background:none;color:var(--mu);display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;font-size:11px;border-radius:8px;min-height:50px}
+nav button{border:0;background:none;color:var(--mu);display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;font-size:10.5px;border-radius:8px;min-height:50px}
 nav button.on{background:none;color:var(--ac);font-weight:600}
 nav .ic{display:block;font-size:20px;line-height:1}
 .fab{bottom:calc(76px + env(safe-area-inset-bottom,0px))}
@@ -85,8 +85,9 @@ input,select,textarea{font-size:16px}
 <button data-t="dash" class="on"><b class="ic">🏠</b><span>Dashboard</span></button>
 <button data-t="ped"><b class="ic">📦</b><span>Pedidos</span></button>
 <button data-t="cli"><b class="ic">👥</b><span>Clientes</span></button>
-<button data-t="calc"><b class="ic">🧮</b><span>Calculadora</span></button>
+<button data-t="calc"><b class="ic">🧮</b><span>Calcular</span></button>
 <button data-t="prod"><b class="ic">🏷️</b><span>Produtos</span></button>
+<button data-t="rel"><b class="ic">📊</b><span>Relatório</span></button>
 </nav>
 <main id="main"></main>
 <button class="fab" id="fab" style="display:none" aria-label="Novo pedido">+</button>
@@ -118,6 +119,7 @@ function prazo(o){const d=days(o.date);if(d===null)return'<span class="mu">sem d
  return'<span class="fine">Em '+d+'d · '+fd(o.date)+'</span>'}
 const itemsOf=o=>o.items&&o.items.length?o.items:[{pid:o.pid||"",name:o.item||"",specs:o.specs||"",qty:o.qty||1,value:o.value||0}];
 const totalOf=o=>itemsOf(o).reduce((a,i)=>a+(+i.value||0)*(+i.qty||1),0);
+const todayStr=()=>{const t=new Date();return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0")};
 const owed=o=>o.received?0:Math.max(0,totalOf(o)-(+o.paid||0));
 const sortedProducts=()=>db.products.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),"pt-BR",{sensitivity:"base"}));
 function pay(o){const t=totalOf(o),f=owed(o);return'<div>'+brl(t)+'</div><div class="mu">Sinal: '+brl(o.paid)+'</div>'+(o.status==="Cancelado"?'':f>0?'<div class="soon">Falta: '+brl(f)+'</div>':'<div class="fine">Pago</div>')}
@@ -126,7 +128,7 @@ function orderCard(o,act){act=act||"";const acts=(act.includes("e")||(act.includ
 function render(){
  $("#hoje").textContent=new Date().toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
- const m=$("#main");$("#fab").style.display=(tab==="dash"||tab==="ped")?"":"none";if(tab==="calc"){calcView(m);return}
+ const m=$("#main");$("#fab").style.display=(tab==="dash"||tab==="ped")?"":"none";if(tab==="calc"){calcView(m);return}if(tab==="rel"){relView(m);return}
  if(tab==="cli"){
   const L=clients().filter(c=>c.name.toLowerCase().includes(cq.toLowerCase()));
   m.innerHTML='<div class="bar"><input id="cs" placeholder="Buscar cliente" value="'+esc(cq)+'"></div><div class="list">'+(L.length?L.map(c=>{const ab=c.orders.filter(open).length;return'<div class="card row" data-c="'+esc(c.name)+'"><div><b>'+esc(c.name)+'</b><div class="mu">'+esc((c.city?c.city+" · ":"")+(c.phone||"sem contato"))+'</div><div class="mu">'+c.orders.length+' registro(s)'+(ab?' · '+ab+' em andamento':'')+'</div></div><div style="text-align:right"><div>'+brl(spent(c))+'</div><span class="mu">total comprado</span></div></div>'}).join(""):'<div class="card empty">Os clientes aparecem aqui conforme você cadastra pedidos.</div>')+'</div>';
@@ -156,8 +158,8 @@ function render(){
    $("#olist").innerHTML=l.length?l.map(o=>orderCard(o,act)).join(""):'<div class="card empty">Nenhum pedido encontrado.</div>';
    $("#olist").querySelectorAll("[data-o]").forEach(e=>e.onclick=()=>orderForm(e.dataset.o));
    $("#olist").querySelectorAll("[data-act]").forEach(b=>b.onclick=e=>{e.stopPropagation();const o=db.orders.find(x=>x.id===b.dataset.id);if(!o)return;
-    if(b.dataset.act==="ent"){if(!confirm("Marcar como entregue?"))return;o.status="Entregue"}
-    else{if(!confirm("Marcar o pagamento como recebido?"))return;o.received=true;o.receivedAt=new Date().toISOString().slice(0,10)}
+    if(b.dataset.act==="ent"){if(!confirm("Marcar como entregue?"))return;o.status="Entregue";o.deliveredAt=todayStr()}
+    else{if(!confirm("Marcar o pagamento como recebido?"))return;o.received=true;o.receivedAt=todayStr()}
     cloudSet("orders",o);lst()});
   };
   m.innerHTML='<div class="bar"><input id="oq" type="search" placeholder="🔍 Buscar por cliente, cidade ou peça" value="'+esc(oq)+'" style="flex:1 1 220px"></div><div class="seg" id="seg"></div><div class="bar"><button class="btn p" id="novo">+ Novo pedido</button></div><div class="mu" id="cnt" style="margin-bottom:8px"></div><div class="list" id="olist"></div>';
@@ -211,6 +213,36 @@ function calcView(m){
  m.querySelectorAll("input,select").forEach(e=>e.oninput=()=>{calcEd=true;calc();if(e.id[0]==="k"){clearTimeout(calcT);calcT=setTimeout(cloudBiz,700)}});
  calc();
 }
+let relM=(()=>{const t=new Date();return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")})(),relB="pedido";
+const MESES=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+function relView(m){
+ const ymOf=d=>d?String(d).slice(0,7):"";
+ const sale=o=>!["Orçamento","Cancelado"].includes(o.status);
+ const keyOf=o=>relB==="entrega"?(o.status==="Entregue"?ymOf(o.deliveredAt||o.date):""):ymOf(o.created||o.date);
+ const inM=k=>db.orders.filter(o=>sale(o)&&keyOf(o)===k);
+ const sum=(l,f)=>l.reduce((a,o)=>a+f(o),0);
+ const [y,mo]=relM.split("-").map(Number);
+ const mk=n=>{const dt=new Date(y,mo-1+n,1);return dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0")};
+ const L=inM(relM).sort((a,b)=>String(b.created||b.date||"").localeCompare(String(a.created||a.date||"")));
+ const fat=sum(L,totalOf),aRec=sum(L,owed),rec=fat-aRec;
+ const ms=[5,4,3,2,1,0].map(i=>{const k=mk(-i);return{k,l:MESES[Number(k.slice(5))-1].slice(0,3),v:sum(inM(k),totalOf)}});
+ const mx=Math.max(1,...ms.map(x=>x.v));
+ const by={};L.forEach(o=>{const c=o.client.trim();by[c]=(by[c]||0)+totalOf(o)});
+ const top=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,5);
+ const st=(v,l)=>'<div class="card stat"><b style="font-size:18px">'+v+'</b><span>'+l+'</span></div>';
+ const bar=x=>'<div style="display:flex;align-items:center;gap:8px;margin:5px 0;opacity:'+(x.k===relM?1:.45)+'"><span class="mu" style="width:30px">'+x.l+'</span><div style="flex:1;background:var(--bg);border-radius:6px;height:18px"><div style="width:'+Math.round(x.v/mx*100)+'%;height:18px;border-radius:6px;background:var(--ac)"></div></div><span style="min-width:92px;text-align:right;font-size:13px">'+brl(x.v)+'</span></div>';
+ m.innerHTML='<div class="bar" style="align-items:center;flex-wrap:nowrap"><button class="btn" id="rp" style="flex:none;padding:8px 18px">‹</button><b style="flex:1;text-align:center;text-transform:capitalize">'+MESES[mo-1]+' de '+y+'</b><button class="btn" id="rn" style="flex:none;padding:8px 18px">›</button></div>'
+ +'<label>Contar os pedidos pela<select id="rbs"><option value="pedido">data do pedido</option><option value="entrega">data de entrega (somente entregues)</option></select></label>'
+ +'<div class="card"><div class="mu">Valor faturado no mês</div><b class="fine" style="font-size:30px">'+brl(fat)+'</b></div>'
+ +'<div class="grid" style="margin-top:10px">'+st(L.length,"Pedidos")+st(brl(L.length?fat/L.length:0),"Ticket médio")+st(brl(rec),"Já recebido")+st(brl(aRec),"A receber")+st(L.filter(o=>o.status==="Entregue").length+" de "+L.length,"Entregues")+'</div>'
+ +'<h2>Últimos 6 meses</h2><div class="card">'+ms.map(bar).join("")+'</div>'
+ +(top.length?'<h2>Melhores clientes do mês</h2><div class="card">'+top.map(([c,v])=>'<div class="row" style="cursor:default"><span>'+esc(c)+'</span><b>'+brl(v)+'</b></div>').join("")+'</div>':'')
+ +'<h2>Pedidos do mês ('+L.length+')</h2><div class="list">'+(L.length?L.map(o=>orderCard(o)).join(""):'<div class="card empty">Nenhum pedido neste mês.</div>')+'</div>';
+ $("#rp").onclick=()=>{relM=mk(-1);render()};
+ $("#rn").onclick=()=>{relM=mk(1);render()};
+ $("#rbs").value=relB;$("#rbs").onchange=e=>{relB=e.target.value;render()};
+ m.querySelectorAll("[data-o]").forEach(e=>e.onclick=()=>orderForm(e.dataset.o));
+}
 function msgText(o){
  const t=totalOf(o),f=owed(o),orc=o.status==="Orçamento";
  let s="Olá, "+o.client+"! Tudo bem?\n\nSegue "+(orc?"o orçamento solicitado":"a confirmação do seu pedido")+":\n\n";
@@ -231,7 +263,7 @@ function msgForm(id){
  $("#cx").onclick=()=>orderForm(id);
 }
 function orderForm(id,pre){
- const o=db.orders.find(x=>x.id===id)||{status:"Aprovado",created:new Date().toISOString().slice(0,10),...pre};
+ const o=db.orders.find(x=>x.id===id)||{status:"Aprovado",created:todayStr(),...pre};
  const clients=[...new Set(db.orders.map(x=>x.client))];
  let its=itemsOf(o).map(i=>({...i}));
  const prodOpts=sel=>'<option value="">— produto do catálogo —</option>'+sortedProducts().map(p=>'<option value="'+p.id+'"'+(p.id===sel?" selected":"")+'>'+esc(p.name)+'</option>').join("");
@@ -258,7 +290,7 @@ $("#pg").oninput=tot;$("#rc").onchange=tot;tot();
  $("#ok").onclick=()=>{
   sync();const vi=its.filter(i=>String(i.name).trim());
   if(!val("c").trim()||!vi.length){alert("Informe o cliente e ao menos uma peça.");return}
-  const n={id:id||uid(),client:val("c").trim(),phone:val("t"),city:val("ci").trim(),items:vi.map(i=>({pid:i.pid||"",name:String(i.name).trim(),specs:i.specs||"",qty:+i.qty||1,value:+i.value||0})),paid:+val("pg")||0,date:val("d"),status:val("st"),notes:val("n"),received:$("#rc").checked,receivedAt:$("#rc").checked?(o.receivedAt||new Date().toISOString().slice(0,10)):"",created:o.created};
+  const n={id:id||uid(),client:val("c").trim(),phone:val("t"),city:val("ci").trim(),items:vi.map(i=>({pid:i.pid||"",name:String(i.name).trim(),specs:i.specs||"",qty:+i.qty||1,value:+i.value||0})),paid:+val("pg")||0,date:val("d"),status:val("st"),notes:val("n"),received:$("#rc").checked,receivedAt:$("#rc").checked?(o.receivedAt||todayStr()):"",deliveredAt:val("st")==="Entregue"?(o.deliveredAt||(o.status==="Entregue"?"":todayStr())):"",created:o.created};
   if(id)db.orders=db.orders.map(x=>x.id===id?n:x);else db.orders.push(n);cloudSet("orders",n);
   save();hide();render()};
 }
